@@ -221,6 +221,21 @@
       color: #fff;
     }
 
+    .select-action {
+      background: #0f766e;
+      color: #fff;
+    }
+
+    .clear-action {
+      background: #6b7280;
+      color: #fff;
+    }
+
+    .edit-action {
+      background: #475569;
+      color: #fff;
+    }
+
     .study-shell {
       display: grid;
       gap: 20px;
@@ -298,6 +313,10 @@
       font-weight: 900;
     }
 
+    .study-controls.learn-mode {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
     .progress {
       display: flex;
       justify-content: space-between;
@@ -306,21 +325,24 @@
       flex-wrap: wrap;
     }
 
-    .library-tabs {
+    .library-tabs,
+    .study-tabs {
       display: flex;
       gap: 10px;
       margin-bottom: 18px;
       flex-wrap: wrap;
     }
 
-    .library-tabs button {
+    .library-tabs button,
+    .study-tabs button {
       padding: 10px 14px;
       border: 1px solid var(--line);
       background: #fff;
       font-weight: 800;
     }
 
-    .library-tabs button.active {
+    .library-tabs button.active,
+    .study-tabs button.active {
       background: var(--ink);
       color: #fff;
       border-color: var(--ink);
@@ -431,6 +453,72 @@
       transform: translateX(-50%) translateY(-6px);
     }
 
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 22px;
+      background: rgba(17, 24, 39, 0.48);
+      z-index: 20;
+    }
+
+    .modal-backdrop.show {
+      display: grid;
+    }
+
+    .modal {
+      width: min(720px, 100%);
+      max-height: min(680px, calc(100vh - 44px));
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .preview-word {
+      min-height: 48px;
+      display: grid;
+      place-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-weight: 900;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .edit-form {
+      display: grid;
+      gap: 14px;
+    }
+
+    .edit-form textarea {
+      min-height: 110px;
+    }
+
     @media (max-width: 820px) {
       header, .view-title {
         align-items: flex-start;
@@ -508,16 +596,20 @@
       <div class="view-title">
         <div>
           <h2>学习模块</h2>
-          <p class="hint" id="studyHint">默认从未掌握生词里取前 20 个。也可以在单词库里勾选自定义学习组。</p>
+          <p class="hint" id="studyHint">学习只浏览勾选词，复习会根据“记得”移动到已掌握。</p>
         </div>
-        <button class="secondary" id="startDefaultStudy" type="button">开始 20 个</button>
+      </div>
+
+      <div class="study-tabs" aria-label="学习模式">
+        <button class="active" data-study-mode="learn" type="button">学习</button>
+        <button data-study-mode="review" type="button">复习</button>
       </div>
 
       <div class="study-shell" id="studyShell">
         <div class="study-card">
           <div>
             <p class="meaning">准备开始</p>
-            <p class="hint">点击“开始 20 个”，或去单词库选择一组词。</p>
+            <p class="hint">先去单词库勾选要学习的词，再从这里开始。</p>
           </div>
         </div>
       </div>
@@ -542,21 +634,70 @@
             每组数量
             <input id="groupSizeInput" type="number" min="1" max="200" value="20" />
           </label>
-          <button class="secondary" id="selectFirstGroup" type="button">勾选第一组</button>
-          <button class="secondary" id="clearSelection" type="button">清空勾选</button>
-          <button class="primary" id="startSelectedStudy" type="button">学习勾选词</button>
+          <button class="secondary select-action" id="selectFirstGroup" type="button">勾选第一组</button>
+          <button class="secondary clear-action" id="clearSelection" type="button">清空勾选</button>
+          <button class="secondary" id="sortByTime" type="button">按添加时间排序</button>
+          <button class="secondary" id="shuffleWords" type="button">打乱顺序</button>
+          <button class="danger" id="deleteSelectedNew" type="button">删除勾选</button>
         </div>
         <div id="groupList" class="group-list"></div>
         <div id="newWordList" class="word-list"></div>
       </div>
 
       <div class="library-panel" id="masteredPanel">
+        <div class="toolbar">
+          <button class="secondary select-action" id="selectAllMastered" type="button">全选已掌握</button>
+          <button class="secondary clear-action" id="clearMasteredSelection" type="button">清空勾选</button>
+          <button class="danger" id="deleteSelectedMastered" type="button">删除勾选</button>
+        </div>
         <div id="masteredWordList" class="word-list"></div>
       </div>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="previewTitle">分组预览</h3>
+          <p class="hint" id="previewCount"></p>
+        </div>
+        <button class="secondary" id="closePreview" type="button">关闭</button>
+      </div>
+      <div class="preview-grid" id="previewWords"></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="editTitle">编辑单词</h3>
+          <p class="hint">修改后会立即保存到本地单词库。</p>
+        </div>
+        <button class="secondary" id="closeEdit" type="button">关闭</button>
+      </div>
+      <form class="edit-form" id="editForm">
+        <input id="editId" type="hidden" />
+        <label>
+          原单词 / Kanji
+          <input id="editTerm" autocomplete="off" required />
+        </label>
+        <label>
+          读音
+          <input id="editReading" autocomplete="off" />
+        </label>
+        <label>
+          意思
+          <textarea id="editMeaning" required></textarea>
+        </label>
+        <div class="center-row">
+          <button class="secondary" id="cancelEdit" type="button">取消</button>
+          <button class="primary" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
     const STORAGE_KEY = "local_word_cards_v1";
@@ -565,7 +706,9 @@
       words: loadWords(),
       view: "entryView",
       library: "newPanel",
+      studyMode: "learn",
       selectedIds: new Set(),
+      selectedMasteredIds: new Set(),
       studyQueue: [],
       currentIndex: 0,
       answerVisible: false,
@@ -582,14 +725,31 @@
       meaningInput: document.querySelector("#meaningInput"),
       studyShell: document.querySelector("#studyShell"),
       studyHint: document.querySelector("#studyHint"),
-      startDefaultStudy: document.querySelector("#startDefaultStudy"),
       groupSizeInput: document.querySelector("#groupSizeInput"),
       groupList: document.querySelector("#groupList"),
       newWordList: document.querySelector("#newWordList"),
       masteredWordList: document.querySelector("#masteredWordList"),
       selectFirstGroup: document.querySelector("#selectFirstGroup"),
       clearSelection: document.querySelector("#clearSelection"),
-      startSelectedStudy: document.querySelector("#startSelectedStudy"),
+      deleteSelectedNew: document.querySelector("#deleteSelectedNew"),
+      selectAllMastered: document.querySelector("#selectAllMastered"),
+      clearMasteredSelection: document.querySelector("#clearMasteredSelection"),
+      deleteSelectedMastered: document.querySelector("#deleteSelectedMastered"),
+      sortByTime: document.querySelector("#sortByTime"),
+      shuffleWords: document.querySelector("#shuffleWords"),
+      previewModal: document.querySelector("#previewModal"),
+      previewTitle: document.querySelector("#previewTitle"),
+      previewCount: document.querySelector("#previewCount"),
+      previewWords: document.querySelector("#previewWords"),
+      closePreview: document.querySelector("#closePreview"),
+      editModal: document.querySelector("#editModal"),
+      editForm: document.querySelector("#editForm"),
+      editId: document.querySelector("#editId"),
+      editTerm: document.querySelector("#editTerm"),
+      editReading: document.querySelector("#editReading"),
+      editMeaning: document.querySelector("#editMeaning"),
+      closeEdit: document.querySelector("#closeEdit"),
+      cancelEdit: document.querySelector("#cancelEdit"),
       toast: document.querySelector("#toast")
     };
 
@@ -601,6 +761,17 @@
       button.addEventListener("click", () => showLibrary(button.dataset.library));
     });
 
+    document.querySelectorAll(".study-tabs button").forEach((button) => {
+      button.addEventListener("click", () => setStudyMode(button.dataset.studyMode));
+    });
+
+    els.termInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        els.readingInput.focus();
+      }
+    });
+
     els.entryForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const term = els.termInput.value.trim();
@@ -609,6 +780,12 @@
 
       if (!term || !meaning) {
         showToast("原单词和意思必须填写。");
+        return;
+      }
+
+      const exists = state.words.some((word) => word.term.trim().toLocaleLowerCase() === term.toLocaleLowerCase());
+      if (exists) {
+        showToast("这个原单词已经在单词库里了。");
         return;
       }
 
@@ -627,11 +804,6 @@
       showToast("已存入本地单词库。");
     });
 
-    els.startDefaultStudy.addEventListener("click", () => {
-      const ids = getNewWords().slice(0, 20).map((word) => word.id);
-      startStudy(ids);
-    });
-
     els.groupSizeInput.addEventListener("input", renderLibrary);
 
     els.selectFirstGroup.addEventListener("click", () => {
@@ -647,8 +819,67 @@
       showToast("已清空勾选。");
     });
 
-    els.startSelectedStudy.addEventListener("click", () => {
-      startStudy([...state.selectedIds]);
+    els.deleteSelectedNew.addEventListener("click", () => {
+      deleteSelectedWords(state.selectedIds, "未掌握生词");
+    });
+
+    els.selectAllMastered.addEventListener("click", () => {
+      state.selectedMasteredIds.clear();
+      getMasteredWords().forEach((word) => state.selectedMasteredIds.add(word.id));
+      renderLibrary();
+      showToast("已全选已掌握单词。");
+    });
+
+    els.clearMasteredSelection.addEventListener("click", () => {
+      state.selectedMasteredIds.clear();
+      renderLibrary();
+      showToast("已清空勾选。");
+    });
+
+    els.deleteSelectedMastered.addEventListener("click", () => {
+      deleteSelectedWords(state.selectedMasteredIds, "已掌握单词");
+    });
+
+    els.sortByTime.addEventListener("click", () => {
+      state.words.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      saveWords();
+      renderAll();
+      showToast("已按添加时间排序。");
+    });
+
+    els.shuffleWords.addEventListener("click", () => {
+      for (let index = state.words.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [state.words[index], state.words[swapIndex]] = [state.words[swapIndex], state.words[index]];
+      }
+      saveWords();
+      renderAll();
+      showToast("已随机打乱顺序。");
+    });
+
+    els.closePreview.addEventListener("click", closePreview);
+
+    els.previewModal.addEventListener("click", (event) => {
+      if (event.target === els.previewModal) closePreview();
+    });
+
+    els.closeEdit.addEventListener("click", closeEdit);
+    els.cancelEdit.addEventListener("click", closeEdit);
+
+    els.editModal.addEventListener("click", (event) => {
+      if (event.target === els.editModal) closeEdit();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closePreview();
+        closeEdit();
+      }
+    });
+
+    els.editForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      saveEditedWord();
     });
 
     function loadWords() {
@@ -700,23 +931,39 @@
       renderLibrary();
     }
 
-    function startStudy(ids) {
+    function setStudyMode(mode) {
+      state.studyMode = mode;
+      state.studyQueue = [];
+      state.currentIndex = 0;
+      state.answerVisible = false;
+      state.finished = false;
+      document.querySelectorAll(".study-tabs button").forEach((button) => {
+        button.classList.toggle("active", button.dataset.studyMode === mode);
+      });
+      renderStudy();
+    }
+
+    function startStudy(ids, mode = state.studyMode) {
       const queue = ids
         .map((id) => state.words.find((word) => word.id === id && word.status === "new"))
         .filter(Boolean);
 
       if (!queue.length) {
-        showToast("没有可学习的未掌握生词。");
+        showToast("请先在单词库勾选未掌握生词。");
         return;
       }
 
+      state.studyMode = mode;
       state.studyQueue = queue.map((word) => word.id);
       state.currentIndex = 0;
       state.answerVisible = false;
       state.finished = false;
+      document.querySelectorAll(".study-tabs button").forEach((button) => {
+        button.classList.toggle("active", button.dataset.studyMode === mode);
+      });
       showView("studyView");
       renderStudy();
-      showToast(`本次学习 ${queue.length} 个词。`);
+      showToast(`本次${mode === "review" ? "复习" : "学习"} ${queue.length} 个词。`);
     }
 
     function getCurrentStudyWord() {
@@ -742,17 +989,15 @@
     }
 
     function forgetCurrent() {
-      if (state.studyQueue.length <= 1) {
-        state.answerVisible = false;
-        renderStudy();
-        showToast("这个词会继续留在本轮。");
-        return;
-      }
-      const [id] = state.studyQueue.splice(state.currentIndex, 1);
-      state.studyQueue.push(id);
+      state.studyQueue.splice(state.currentIndex, 1);
       if (state.currentIndex >= state.studyQueue.length) state.currentIndex = 0;
       state.answerVisible = false;
+      if (!state.studyQueue.length) {
+        finishStudy();
+        return;
+      }
       renderStudy();
+      showToast("已保留在未掌握生词。");
     }
 
     function moveStudy(step) {
@@ -766,7 +1011,7 @@
       state.finished = true;
       state.answerVisible = false;
       renderStudy();
-      showToast("本次学习结束。");
+      showToast(`本次${state.studyMode === "review" ? "复习" : "学习"}结束。`);
     }
 
     function markForgotten(id) {
@@ -785,11 +1030,86 @@
       if (!ok) return;
       state.words = state.words.filter((item) => item.id !== id);
       state.selectedIds.delete(id);
+      state.selectedMasteredIds.delete(id);
       state.studyQueue = state.studyQueue.filter((itemId) => itemId !== id);
       if (state.currentIndex >= state.studyQueue.length) state.currentIndex = 0;
       saveWords();
       renderAll();
       showToast("已永久删除。");
+    }
+
+    function deleteSelectedWords(selection, label) {
+      const ids = [...selection];
+      if (!ids.length) {
+        showToast(`请先勾选要删除的${label}。`);
+        return;
+      }
+
+      const ok = confirm(`确认永久删除已勾选的 ${ids.length} 个${label}？这个操作会从 localStorage 移除它们。`);
+      if (!ok) return;
+
+      const deleteIds = new Set(ids);
+      state.words = state.words.filter((word) => !deleteIds.has(word.id));
+      ids.forEach((id) => {
+        state.selectedIds.delete(id);
+        state.selectedMasteredIds.delete(id);
+      });
+      state.studyQueue = state.studyQueue.filter((id) => !deleteIds.has(id));
+      if (state.currentIndex >= state.studyQueue.length) state.currentIndex = 0;
+      saveWords();
+      renderAll();
+      showToast(`已删除 ${ids.length} 个${label}。`);
+    }
+
+    function editNewWord(id) {
+      const word = state.words.find((item) => item.id === id && item.status === "new");
+      if (!word) return;
+
+      els.editId.value = word.id;
+      els.editTerm.value = word.term;
+      els.editReading.value = word.reading || "";
+      els.editMeaning.value = word.meaning;
+      els.editModal.classList.add("show");
+      els.editTerm.focus();
+    }
+
+    function saveEditedWord() {
+      const id = els.editId.value;
+      const word = state.words.find((item) => item.id === id && item.status === "new");
+      if (!word) {
+        closeEdit();
+        return;
+      }
+
+      const nextTerm = els.editTerm.value.trim();
+      const nextReading = els.editReading.value.trim();
+      const nextMeaning = els.editMeaning.value.trim();
+      if (!nextTerm || !nextMeaning) {
+        showToast("原单词和意思不能为空。");
+        return;
+      }
+
+      const exists = state.words.some((item) => (
+        item.id !== id &&
+        item.term.trim().toLocaleLowerCase() === nextTerm.toLocaleLowerCase()
+      ));
+      if (exists) {
+        showToast("这个原单词已经在单词库里了。");
+        return;
+      }
+
+      word.term = nextTerm;
+      word.reading = nextReading;
+      word.meaning = nextMeaning;
+      word.updatedAt = Date.now();
+      saveWords();
+      closeEdit();
+      renderAll();
+      showToast("已修改单词。");
+    }
+
+    function closeEdit() {
+      els.editModal.classList.remove("show");
     }
 
     function renderAll() {
@@ -805,16 +1125,21 @@
     }
 
     function renderStudy() {
+      const modeLabel = state.studyMode === "review" ? "复习" : "学习";
       if (!state.studyQueue.length) {
         els.studyShell.innerHTML = `
           <div class="study-card">
             <div>
-              <p class="meaning">${state.finished ? "本次学习结束" : "准备开始"}</p>
-              <p class="hint">${state.finished ? "这一组词都已移入已掌握单词。" : "点击“开始 20 个”，或去单词库选择一组词。"}</p>
+              <p class="meaning">${state.finished ? `本次${modeLabel}结束` : "准备开始"}</p>
+              <p class="hint">${state.finished ? (state.studyMode === "review" ? "记得的词已移入已掌握；不记得的词仍在未掌握生词。" : "本次学习没有改变任何单词状态。") : "先在单词库勾选词，然后点击下面按钮开始。"}</p>
+              <div class="center-row">
+                <button class="primary" type="button" data-action="start-selected">${modeLabel}勾选内容</button>
+              </div>
             </div>
           </div>
         `;
-        els.studyHint.textContent = state.finished ? "已完成本轮学习。" : "默认从未掌握生词里取前 20 个。也可以在单词库里勾选自定义学习组。";
+        els.studyHint.textContent = state.finished ? `已完成本次${modeLabel}。` : "学习只浏览勾选词；复习会根据“记得”移动到已掌握。";
+        els.studyShell.querySelector('[data-action="start-selected"]').addEventListener("click", () => startStudy([...state.selectedIds], state.studyMode));
         return;
       }
 
@@ -827,10 +1152,29 @@
       }
 
       const coveredClass = state.answerVisible ? "" : "covered";
-      els.studyHint.textContent = "先看意思回想原词，点击检查显示或遮住答案。";
+      els.studyHint.textContent = state.studyMode === "review"
+        ? "复习：记得会移入已掌握，不记得会保留在未掌握生词。"
+        : "学习：只浏览和检查答案，不改变单词状态。";
+      const controls = state.studyMode === "review"
+        ? `
+          <div class="study-controls">
+            <button class="secondary" type="button" data-action="prev">上一个</button>
+            <button class="danger" type="button" data-action="forget">不记得</button>
+            <button class="warning" type="button" data-action="check">${state.answerVisible ? "遮住" : "检查"}</button>
+            <button class="success" type="button" data-action="remember">记得</button>
+            <button class="secondary" type="button" data-action="next">下一个</button>
+          </div>
+        `
+        : `
+          <div class="study-controls learn-mode">
+            <button class="secondary" type="button" data-action="prev">上一个</button>
+            <button class="warning" type="button" data-action="check">${state.answerVisible ? "遮住" : "检查"}</button>
+            <button class="secondary" type="button" data-action="next">下一个</button>
+          </div>
+        `;
       els.studyShell.innerHTML = `
         <div class="progress">
-          <span>本轮剩余 ${state.studyQueue.length} 个</span>
+          <span>本次${modeLabel} ${state.studyQueue.length} 个</span>
           <span>当前 ${state.currentIndex + 1} / ${state.studyQueue.length}</span>
         </div>
         <div class="study-card">
@@ -842,28 +1186,28 @@
             </div>
           </div>
         </div>
-        <div class="study-controls">
-          <button class="secondary" type="button" data-action="prev">上一个</button>
-          <button class="danger" type="button" data-action="forget">不记得</button>
-          <button class="warning" type="button" data-action="check">${state.answerVisible ? "遮住" : "检查"}</button>
-          <button class="success" type="button" data-action="remember">记得</button>
-          <button class="secondary" type="button" data-action="next">下一个</button>
-        </div>
+        ${controls}
       `;
 
       els.studyShell.querySelector('[data-action="prev"]').addEventListener("click", () => moveStudy(-1));
       els.studyShell.querySelector('[data-action="next"]').addEventListener("click", () => moveStudy(1));
-      els.studyShell.querySelector('[data-action="forget"]').addEventListener("click", forgetCurrent);
-      els.studyShell.querySelector('[data-action="remember"]').addEventListener("click", rememberCurrent);
       els.studyShell.querySelector('[data-action="check"]').addEventListener("click", toggleAnswer);
+      const forgetButton = els.studyShell.querySelector('[data-action="forget"]');
+      const rememberButton = els.studyShell.querySelector('[data-action="remember"]');
+      if (forgetButton) forgetButton.addEventListener("click", forgetCurrent);
+      if (rememberButton) rememberButton.addEventListener("click", rememberCurrent);
     }
 
     function renderLibrary() {
       const newWords = getNewWords();
       const masteredWords = getMasteredWords();
       const validNewIds = new Set(newWords.map((word) => word.id));
+      const validMasteredIds = new Set(masteredWords.map((word) => word.id));
       state.selectedIds.forEach((id) => {
         if (!validNewIds.has(id)) state.selectedIds.delete(id);
+      });
+      state.selectedMasteredIds.forEach((id) => {
+        if (!validMasteredIds.has(id)) state.selectedMasteredIds.delete(id);
       });
 
       renderGroups(newWords);
@@ -887,8 +1231,8 @@
         <div class="group-card">
           <strong>第 ${index + 1} 组</strong>
           <span class="hint">${group.length} 个词</span>
-          <button class="secondary" type="button" data-group="${index}">勾选本组</button>
-          <button class="primary" type="button" data-start-group="${index}">学习本组</button>
+          <button class="secondary select-action" type="button" data-group="${index}">勾选本组</button>
+          <button class="secondary" type="button" data-preview-group="${index}">预览</button>
         </div>
       `).join("");
 
@@ -900,11 +1244,26 @@
         });
       });
 
-      els.groupList.querySelectorAll("[data-start-group]").forEach((button) => {
+      els.groupList.querySelectorAll("[data-preview-group]").forEach((button) => {
         button.addEventListener("click", () => {
-          startStudy(groups[Number(button.dataset.startGroup)].map((word) => word.id));
+          const index = Number(button.dataset.previewGroup);
+          openPreview(index, groups[index]);
         });
       });
+
+    }
+
+    function openPreview(index, group) {
+      els.previewTitle.textContent = `第 ${index + 1} 组预览`;
+      els.previewCount.textContent = `共 ${group.length} 个词`;
+      els.previewWords.innerHTML = group
+        .map((word) => `<div class="preview-word">${escapeHtml(word.term)}</div>`)
+        .join("");
+      els.previewModal.classList.add("show");
+    }
+
+    function closePreview() {
+      els.previewModal.classList.remove("show");
     }
 
     function renderNewWords(words) {
@@ -920,7 +1279,8 @@
           <div class="word-reading">${escapeHtml(word.reading || "无读音")}</div>
           <div class="word-meaning">${escapeHtml(word.meaning)}</div>
           <div class="row-actions">
-            <button class="primary" type="button" data-one="${word.id}">学习这个</button>
+            <button class="secondary edit-action" type="button" data-edit="${word.id}">编辑</button>
+            <button class="danger" type="button" data-delete-new="${word.id}">删除</button>
           </div>
         </div>
       `).join("");
@@ -935,20 +1295,24 @@
         });
       });
 
-      els.newWordList.querySelectorAll("[data-one]").forEach((button) => {
-        button.addEventListener("click", () => startStudy([button.dataset.one]));
+      els.newWordList.querySelectorAll("[data-edit]").forEach((button) => {
+        button.addEventListener("click", () => editNewWord(button.dataset.edit));
+      });
+
+      els.newWordList.querySelectorAll("[data-delete-new]").forEach((button) => {
+        button.addEventListener("click", () => deleteForever(button.dataset.deleteNew));
       });
     }
 
     function renderMasteredWords(words) {
       if (!words.length) {
-        els.masteredWordList.innerHTML = `<div class="empty">已掌握单词为空。学习模块里点“记得”后会出现在这里。</div>`;
+        els.masteredWordList.innerHTML = `<div class="empty">已掌握单词为空。复习模块里点“记得”后会出现在这里。</div>`;
         return;
       }
 
       els.masteredWordList.innerHTML = words.map((word) => `
         <div class="word-row">
-          <span></span>
+          <input type="checkbox" aria-label="选择 ${escapeAttr(word.term)}" data-select-mastered="${word.id}" ${state.selectedMasteredIds.has(word.id) ? "checked" : ""} />
           <div class="word-main">${escapeHtml(word.term)}</div>
           <div class="word-reading">${escapeHtml(word.reading || "无读音")}</div>
           <div class="word-meaning">${escapeHtml(word.meaning)}</div>
@@ -958,6 +1322,16 @@
           </div>
         </div>
       `).join("");
+
+      els.masteredWordList.querySelectorAll("[data-select-mastered]").forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) {
+            state.selectedMasteredIds.add(checkbox.dataset.selectMastered);
+          } else {
+            state.selectedMasteredIds.delete(checkbox.dataset.selectMastered);
+          }
+        });
+      });
 
       els.masteredWordList.querySelectorAll("[data-forgotten]").forEach((button) => {
         button.addEventListener("click", () => markForgotten(button.dataset.forgotten));
